@@ -189,6 +189,22 @@ def test_chen_evidence_names_the_proven_pairs():
     assert ev.unresolved[("AdvP4C4E74", "(cid:3)")].startswith("raster_not_a_bar")
 
 
+def test_chen_figure_and_table_captions_carry_the_repaired_signs():
+    # QA 7g (Sonnet verify, 2026-12-01): captions are read from the RAW text, which
+    # never passes W0s, so the rendered Figure 1 note still read
+    # "d ¼ \x020.49, 95% CI [\x020.67, \x020.32]". The page prints
+    # "d = −0.49, 95% CI [−0.67, −0.32]" (gold read of 10.1177/1948550619900570).
+    from docpluck.extract_structured import extract_pdf_structured
+
+    res = extract_pdf_structured(require_corpus_pdf("escicheck/chen_2020_spps.pdf").read_bytes())
+    fields = [v for rec in res["figures"] + res["tables"] for k, v in rec.items()
+              if isinstance(v, str) and k != "html"]
+    joined = "\n".join(fields)
+    assert "d = -0.49, 95% CI [-0.67, -0.32]" in re.sub(r"\s+", " ", joined)
+    assert not re.search(r"\x02\s?\.?\d", joined)
+    assert QUARTER not in joined
+
+
 def test_ziano_abstract_matches_the_printed_page(ziano):
     txt = _flat(ziano[0])
     # page 1 abstract, read from the raster 2026-11-30

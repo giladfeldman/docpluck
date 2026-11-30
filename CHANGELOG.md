@@ -33,6 +33,11 @@ examined.
   the same character as a proven one now counts as a disagreeing instance (it can only cause a
   refusal, never a rewrite). Found by the cross-model review (Sonnet); test watched failing
   (`Smith \x02 said` was rewritten to `Smith - said`).
+- Table and figure captions, footnotes and header lines (read from the raw text channel, which never
+  passed W0s) now get the same proven repair: `10.1177/1948550619900570` Figure 1's note read
+  `d ¼ \x020.49, 95% CI [\x020.67, \x020.32]` in the rendered markdown; it now reads
+  `d = -0.49, 95% CI [-0.67, -0.32]` as printed. Found by the release QA's AI verification (7g);
+  test watched failing.
 - Not covered, logged: `×` and other non-bar operators in such fonts (chen still carries 2 U+0003 for
   `×`, d-90aa46); code-less fonts with more than six codes and letter-labelled operator fonts
   (d-0b6298).

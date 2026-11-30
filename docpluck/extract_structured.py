@@ -1048,8 +1048,10 @@ def _extract_pdf_structured(
         )
         # Picker bookkeeping never reaches a consumer, whichever path built t.
         t.pop("_appended_cells", None)
+        _w0s_text_fields(t, layout_doc)
         _fold_unicode_minus(t)
     for f in figures:
+        _w0s_text_fields(f, layout_doc)
         _fold_unicode_minus(f)
 
     return {
@@ -1556,6 +1558,27 @@ def _numeric_cell_share(td: Optional[Table]) -> float:
 def _bbox_width(t: Table) -> float:
     b = t.get("bbox") or (0.0, 0.0, 0.0, 0.0)
     return float(b[2]) - float(b[0])
+
+
+def _w0s_text_fields(rec: dict, layout_doc) -> None:
+    """W0s (proven operator glyphs) on every text field of a table/figure record.
+
+    Captions, footnotes and header lines are read from the RAW text channel,
+    which never passes `normalize_text`, so a glyph W0s repairs in the body
+    stayed broken here: 10.1177/1948550619900570 Figure 1's note read
+    "d ¼ \\x020.49, 95% CI [\\x020.67, ...]" (QA 7g, 2026-12-01). Cells are
+    repaired by `apply_to_cells`; ``html`` is built from them. Same two-origin
+    evidence and token match as the body text -- a no-op without proof.
+    """
+    if layout_doc is None or getattr(layout_doc, "glyph_evidence", None) is None:
+        return
+    from .glyph_evidence import apply_to_document_text
+    for key, val in list(rec.items()):
+        if key == "html" or not isinstance(val, str) or not val:
+            continue
+        new, _fixed, _refused = apply_to_document_text(val, layout_doc)
+        if new != val:
+            rec[key] = new
 
 
 def _fold_unicode_minus(t: Table) -> None:
