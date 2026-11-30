@@ -203,6 +203,8 @@ def test_chen_figure_and_table_captions_carry_the_repaired_signs():
     assert "d = -0.49, 95% CI [-0.67, -0.32]" in re.sub(r"\s+", " ", joined)
     assert not re.search(r"\x02\s?\.?\d", joined)
     assert QUARTER not in joined
+    # the repair is visible to a consumer, like the body's W0s step
+    assert res["fallbacks"].get("operator_glyphs_recovered_in_table_fields", 0) >= 1
 
 
 def test_chen_public_extract_sections_carries_the_repaired_signs():
