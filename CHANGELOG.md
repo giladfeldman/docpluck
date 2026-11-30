@@ -1,5 +1,47 @@
 # Changelog
 
+## [2.4.163] - 2026-11-30 - normalization 1.9.84 - table extraction 2.4.34 - render 1.0.6 - sectioning 1.2.10
+
+Minus and equals signs that some SAGE PDFs draw in a code-less operator font are recovered on the
+text path (`extract_pdf` + `normalize_text`, `extract_to_dir`) and in table cells.
+
+### What was wrong
+
+`10.1177/1948550619900570` page 1 prints `(N = 1,555)` and `(d = −0.57 to −0.68)`. The minus and the
+equals sign come from a three-glyph font (`AdvP4C4E74`): the minus has no character map, so pdftotext
+emits the raw code U+0002, and the equals sign is labelled `¼` in both channels. Through v2.4.162 the
+text read `(N ¼ 1,555)` and `(d ¼ <U+0002>0.57 to <U+0002>0.68)`: 264 minus signs and 151 equals signs
+in that paper, 35 and 74 in `10.1177/1948550620948973`. In the text no sign was flipped (a statistics
+checker skipped those statistics), but in TABLE rows the control code was dropped and the value read
+as positive: `10.1177/1948550620948973` Table 3 (p5) prints `[−.12, .20]` and `[−.02, .30]`; v2.4.162
+recorded `CI_lower` 0.12 and 0.02 (wrong sign), and bound the Self-minus-other row to `est` 0.03 /
+`SD` 1.08 taken from other columns. W0s (the two-origin operator-glyph repair, 2.4.147) already handled this
+kind of font, but only when its codes were digits or ASCII punctuation, so these fonts were never
+examined.
+
+### What changed
+
+- W0s now also examines a font of at most six codes that are number forms (Unicode Nd/No, e.g. `¼`)
+  or carry no code (`(cid:N)`), beside a text font that draws the document's digits. Correction still
+  needs the rendered ink of every sampled glyph to be one bar (minus) or two (equals).
+- For a `(cid:N)` glyph, the code the text channel carries is read from pdftotext cropped to that
+  glyph's own box and must be exactly `chr(N)`; otherwise the pair is UNRESOLVED
+  (`text_code_unknown`) and nothing is rewritten. New field `GlyphEvidence.text_code`.
+- Evidence is per document: chen's code 3 is `×` (refused, not a bar); ziano's code 3 is the minus
+  (repaired).
+
+### Corpus impact (measured)
+
+`tools/diag/release_value_diff.py --base v2.4.162` over the 125-paper corpus: **papers 125; changed 2;
+head errors 0**. Only the two papers above changed:
+
+- `10.1177/1948550619900570`: 7 tables, every changed cell a `¼`/U+0002 now `=`/`-` (e.g. Table 5
+  `\x020.01` -> `-0.01`); table rows 527 -> 581 (40 negative `t`/`d` values in Table 5 now parsed;
+  2 Table 7 rows that carried no fields gone).
+- `10.1177/1948550620948973`: 5 tables; rows 1821 -> 1851; Table 3 `CI_lower` 0.12 -> -0.12 and
+  0.02 -> -0.02 (checked against the page raster), Controllability `[-.13, .19]` and Self-minus-other
+  `.11 [-.05, .27]` now parsed.
+
 ## [2.4.162] - 2026-11-23 - normalization 1.9.83 - table extraction 2.4.33 - render 1.0.6 - sectioning 1.2.10
 
 Class sweep of 2026-11-18: one number shape read the same way in every code path, and a value kept with the
