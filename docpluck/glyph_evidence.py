@@ -440,12 +440,23 @@ def layout_token_index(layout: Any, evidence: GlyphEvidence) -> dict[str, list[T
     if not proven:
         return index
     tcode = evidence.text_code
+    proven_tcodes = set(tcode.values())
 
     def _spell(ch: dict) -> str:
         # A layout token is spelled as the TEXT channel spells it, so a proven
         # `(cid:2)` sits in the index as U+0002 -- the code the text carries.
-        return tcode.get((strip_font_subset_prefix(ch.get("fontname") or ""), ch["text"]),
-                         ch["text"])
+        key = (strip_font_subset_prefix(ch.get("fontname") or ""), ch["text"])
+        if key in tcode:
+            return tcode[key]
+        # An UNPROVEN `(cid:N)` of another font whose code may reach the text as
+        # the same character as a proven one is spelled that way too: the text
+        # channel carries no font, so it must count as an instance that does NOT
+        # agree (it carries no fix), never be left out of the vote (Sonnet
+        # review 2026-11-30). This can only add refusals, never a rewrite.
+        m = _CID_RE.fullmatch(ch["text"])
+        if m and chr(int(m.group(1))) in proven_tcodes:
+            return chr(int(m.group(1)))
+        return ch["text"]
     for page in getattr(layout, "pages", ()) or ():
         streams = [_layout_lines(page, True)]
         if any(not c.get("upright", True) for c in (getattr(page, "chars", ()) or ())):

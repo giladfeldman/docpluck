@@ -83,6 +83,54 @@ def test_no_body_digits_means_no_candidate():
     assert operator_font_candidates(_Layout(sus)) == {}
 
 
+# ── a second font using the same code-less code is not rewritten ───────────
+
+def _word(text_by_font: list[tuple[str, str]], x: float, top: float) -> tuple[list[dict], float]:
+    out = []
+    for font, code in text_by_font:
+        out.append({"text": code, "fontname": font, "x0": x, "x1": x + 5.0,
+                    "top": top, "bottom": top + 10.0, "size": 10.0, "upright": True})
+        x += 5.0
+    return out, x + 5.0  # a word gap
+
+
+def _line(words: list[list[tuple[str, str]]], top: float) -> list[dict]:
+    chars, x = [], 10.0
+    for w in words:
+        cs, x = _word(w, x, top)
+        chars += cs
+    return chars
+
+
+def test_an_unproven_font_sharing_the_code_is_a_counter_record():
+    # Sonnet review 2026-11-30: the text channel carries no font, so a U+0002 from
+    # ANOTHER font (unproven) must not be rewritten on the strength of the proven
+    # font's records alone. Its layout `(cid:2)` is spelled as the text spells it
+    # (U+0002) so it counts as an instance that does NOT agree.
+    from docpluck.glyph_evidence import GlyphEvidence, apply_to_document_text
+
+    B, OP, SYM = "Body", "AdvP4C4E74", "OtherSym"
+    t = [(B, "t")]
+    # the proven minus stands alone (`t − 0.63`), so a bare U+0002 token in the
+    # text with unmatched neighbours falls back to the whole document's records
+    minus, val = [(OP, "(cid:2)")], [(B, c) for c in "0.63"]
+    smith, said = [(B, c) for c in "Smith"], [(B, c) for c in "said"]
+    other = [(SYM, "(cid:2)")]
+
+    class _L:
+        pass
+
+    layout = _L()
+    layout.pages = [_Page(_line([t, minus, val], 100.0) + _line([smith, other, said], 200.0))]
+    layout.glyph_evidence = GlyphEvidence(
+        proven={(OP, "(cid:2)"): MINUS},
+        text_code={(OP, "(cid:2)"): "\x02"},
+    )
+    out, fixed, _ = apply_to_document_text("t \x02 0.63\nSmith \x02 said", layout)
+    assert "t - 0.63" in out         # the proven glyph is still repaired
+    assert "Smith \x02 said" in out  # the other font's glyph is left as declared
+
+
 # ── the real papers, on the corpus text path ───────────────────────────────
 
 def _extract(rel: str) -> tuple[str, dict]:

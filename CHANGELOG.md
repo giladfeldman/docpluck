@@ -29,6 +29,13 @@ examined.
   (`text_code_unknown`) and nothing is rewritten. New field `GlyphEvidence.text_code`.
 - Evidence is per document: chen's code 3 is `×` (refused, not a bar); ziano's code 3 is the minus
   (repaired).
+- The text channel carries no font, so an UNPROVEN `(cid:N)` in another font that reaches the text as
+  the same character as a proven one now counts as a disagreeing instance (it can only cause a
+  refusal, never a rewrite). Found by the cross-model review (Sonnet); test watched failing
+  (`Smith \x02 said` was rewritten to `Smith - said`).
+- Not covered, logged: `×` and other non-bar operators in such fonts (chen still carries 2 U+0003 for
+  `×`, d-90aa46); code-less fonts with more than six codes and letter-labelled operator fonts
+  (d-0b6298).
 
 ### Corpus impact (measured)
 
