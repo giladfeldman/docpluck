@@ -200,6 +200,7 @@ TEXT_CHANNEL_EXCEPTION_EVENTS = frozenset({
     "docx_omml_inline_exception", "dropped_glyphs_restore_exception",
     "dropped_glyphs_text_exception", "glyph_name_char_count_exception",
     "glyph_name_repair_exception", "glyph_raster_exception",
+    "glyph_text_code_exception",
 })
 # Camelot could not run at all: no grid from it, for any table.
 TABLES_FAILED_EVENTS = frozenset({

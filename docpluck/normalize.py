@@ -7506,6 +7506,7 @@ def normalize_text(
     table_regions: list[dict] | None = None,
     preserve_math_glyphs: bool = False,
     dropped_minus_layout=None,
+    _operator_glyph_layout=None,
 ) -> tuple[str, NormalizationReport]:
     """Apply the normalization pipeline, and report what it silently did.
 
@@ -7526,6 +7527,7 @@ def normalize_text(
             table_regions=table_regions,
             preserve_math_glyphs=preserve_math_glyphs,
             dropped_minus_layout=dropped_minus_layout,
+            _operator_glyph_layout=_operator_glyph_layout,
         )
         # A blank result is a failure, never an empty paper (ESCImate 2026-11-16:
         # a Word file normalized to "" with no event). The step guard in `_track`
@@ -7704,6 +7706,7 @@ def _normalize_text(
     table_regions: list[dict] | None = None,
     preserve_math_glyphs: bool = False,
     dropped_minus_layout=None,
+    _operator_glyph_layout=None,
 ) -> tuple[str, NormalizationReport]:
     """Apply normalization pipeline at the specified level.
 
@@ -7733,6 +7736,10 @@ def _normalize_text(
     channel. It is a SEPARATE param from `layout` on purpose: the section
     pipeline runs the text channel only (F0 stays off), so we thread just this
     one targeted layout signal through without enabling the full F0 strip.
+
+    `_operator_glyph_layout` (a full LayoutDoc) feeds the W0s operator-glyph
+    repair ONLY -- no F0, no W0h family. Used by the public `extract_sections`
+    so its text carries the same proven `=`/`-` as `extract_to_dir`.
     """
     if level == NormalizationLevel.none:
         report = NormalizationReport(level="none")
@@ -7769,7 +7776,10 @@ def _normalize_text(
     # rasterized by poppler) -- and only in a word whose every layout instance
     # carries the proven glyph at the same place. See `glyph_evidence`.
     # FIRST, before any step rewrites a token the layout must be matched against.
-    _w0s_layout = dropped_minus_layout if dropped_minus_layout is not None else layout
+    # `_operator_glyph_layout` runs W0s ALONE -- for a caller (the public
+    # `extract_sections`) that must keep F0 and the W0h family off.
+    _w0s_layout = next((lay for lay in (dropped_minus_layout, layout, _operator_glyph_layout)
+                        if lay is not None), None)
     if _w0s_layout is not None:
         from .glyph_evidence import apply_to_document_text
         before = t

@@ -205,6 +205,36 @@ def test_chen_figure_and_table_captions_carry_the_repaired_signs():
     assert QUARTER not in joined
 
 
+def test_chen_public_extract_sections_carries_the_repaired_signs():
+    # Code review of 2.4.163 (2026-12-01): the public `extract_sections(pdf_bytes)`
+    # passes no layout, so W0s never ran there -- measured 416 control/QUARTER
+    # characters in its normalized text while extract_to_dir had 2 (both `x`).
+    from docpluck.sections import extract_sections
+
+    doc = extract_sections(require_corpus_pdf("escicheck/chen_2020_spps.pdf").read_bytes())
+    txt = doc.normalized_text
+    assert "(N = 1,555)" in _flat(txt)
+    assert "(d = -0.57 to -0.68)" in _flat(txt)
+    assert len(re.findall(r"\x02\s?\.?\d", txt)) == 0
+    assert QUARTER not in txt
+
+
+@pytest.mark.parametrize("raw,expect_calls", [
+    ("Results\n\nWe found t(40) = 2.10, p = .04, d = -0.31.\n", 0),  # clean: no cost
+    ("Results\n\nWe found (d ¼ \x020.57 to \x020.68).\n", 1),     # the SAGE trace
+])
+def test_sections_builds_the_glyph_layout_only_on_a_trace(monkeypatch, raw, expect_calls):
+    # The layout pass costs ~6 s a paper; the public sections path pays it only
+    # when the raw text shows a code-less or number-labelled operator glyph.
+    import docpluck.extract_layout as el
+    from docpluck.sections import extract_sections
+
+    calls = []
+    monkeypatch.setattr(el, "extract_pdf_layout", lambda b: calls.append(b) or None)
+    extract_sections(b"%PDF-1.4", source_format="pdf", _raw_text=(raw, "pdftotext_default"))
+    assert len(calls) == expect_calls
+
+
 def test_ziano_abstract_matches_the_printed_page(ziano):
     txt = _flat(ziano[0])
     # page 1 abstract, read from the raster 2026-11-30

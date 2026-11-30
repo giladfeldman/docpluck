@@ -1573,12 +1573,21 @@ def _w0s_text_fields(rec: dict, layout_doc) -> None:
     if layout_doc is None or getattr(layout_doc, "glyph_evidence", None) is None:
         return
     from .glyph_evidence import apply_to_document_text
+    fixed_n = refused_n = 0
     for key, val in list(rec.items()):
         if key == "html" or not isinstance(val, str) or not val:
             continue
-        new, _fixed, _refused = apply_to_document_text(val, layout_doc)
+        new, fixed, refused = apply_to_document_text(val, layout_doc)
+        fixed_n += fixed
+        refused_n += refused
         if new != val:
             rec[key] = new
+    # Recorded like the body's W0s step (normalize.py), so a repair or a refusal
+    # in a caption is visible in `fallbacks` (code review of 2.4.163).
+    if fixed_n:
+        record_fallback("operator_glyphs_recovered_in_table_fields", detail=str(fixed_n))
+    if refused_n:
+        record_fallback("operator_glyph_refused_in_table_fields", detail=str(refused_n))
 
 
 def _fold_unicode_minus(t: Table) -> None:

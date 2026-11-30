@@ -227,6 +227,16 @@ def _record_raster_failure(key: tuple[str, str], exc: BaseException) -> None:
     record_fallback("glyph_raster_exception", detail=f"{key[0]}:{type(exc).__name__}")
 
 
+def _record_text_code_failure(key: tuple[str, str], exc: BaseException) -> None:
+    """Reading the TEXT channel's code at a code-less glyph failed (pdftotext
+    crop, or an out-of-range ``(cid:N)``). The pair stays unresolved and is not
+    repaired. Distinct from ``glyph_raster_exception``: the raster worked
+    (code review of 2.4.163, 2026-12-01: this site used to report a raster failure)."""
+    from .telemetry import record_fallback
+
+    record_fallback("glyph_text_code_exception", detail=f"{key[0]}:{type(exc).__name__}")
+
+
 def _raster_shape(pdf_path: str, page: int, c: dict, workdir: str) -> str | None:
     scale = RASTER_DPI / 72.0
     x = int(float(c["x0"]) * scale)
@@ -336,8 +346,9 @@ def collect_glyph_evidence(pdf_bytes: bytes, layout: Any) -> GlyphEvidence:
                         try:
                             tcodes.append(_text_channel_code(pdf_path, page, c, code))
                         except Exception as exc:  # noqa: BLE001 - evidence missing
+                            # outcome lands in ev.unresolved "text_code_unknown:" below
                             tcodes.append(None)
-                            _record_raster_failure(key, exc)
+                            _record_text_code_failure(key, exc)
                     if not tcodes or tcodes[0] is None or any(t != tcodes[0] for t in tcodes):
                         ev.unresolved[key] = "text_code_unknown:" + ",".join(
                             repr(t) for t in tcodes)

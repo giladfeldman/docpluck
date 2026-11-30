@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.4.163] - 2026-11-30 - normalization 1.9.84 - table extraction 2.4.34 - render 1.0.6 - sectioning 1.2.10
+## [2.4.163] - 2026-11-30 - normalization 1.9.84 - table extraction 2.4.34 - render 1.0.6 - sectioning 1.2.11
 
 Minus and equals signs that some SAGE PDFs draw in a code-less operator font are recovered on the
 text path (`extract_pdf` + `normalize_text`, `extract_to_dir`) and in table cells.
@@ -38,6 +38,19 @@ examined.
   `d ¼ \x020.49, 95% CI [\x020.67, \x020.32]` in the rendered markdown; it now reads
   `d = -0.49, 95% CI [-0.67, -0.32]` as printed. Found by the release QA's AI verification (7g);
   test watched failing.
+- The public `extract_sections(pdf_bytes)` (also used by `extract_pdf(sections=...)`, the CLI and
+  reference extraction) passed no layout, so W0s never ran there: chen's sectioned text still held
+  416 broken signs (`(N ¼ 1,555)`, `(d ¼ \x020.57 ...)`). It now builds the layout and runs W0s
+  alone (no F0, no W0h), but only when the raw text carries the trace of such a glyph (a control code
+  U+0001-U+0008 or `¼`). Cost: about 6 s per affected paper (measured: chen 5.6 s, ziano 7.5 s); a clean
+  paper pays nothing. The app's `/extract` route builds its sections from text and is unchanged.
+  Sectioning 1.2.11. Found by the release code review; test watched failing, plus a cost-guard test
+  (watched failing with the guard removed). Not covered, logged: a DIGIT-labelled operator font
+  (the `10.5465/amj.2016.1196` class) leaves no trace, so it stays unrepaired on this path (d-1c2eb0).
+- Repairs and refusals in captions and notes are now recorded in `fallbacks`
+  (`operator_glyphs_recovered_in_table_fields`, `operator_glyph_refused_in_table_fields`), like
+  the body's. A failure to read the text channel's code at a code-less glyph is recorded as
+  `glyph_text_code_exception` (it was reported as a raster failure).
 - Not covered, logged: `×` and other non-bar operators in such fonts (chen still carries 2 U+0003 for
   `×`, d-90aa46); code-less fonts with more than six codes and letter-labelled operator fonts
   (d-0b6298).
