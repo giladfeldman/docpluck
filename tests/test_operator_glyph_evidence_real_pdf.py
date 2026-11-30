@@ -96,7 +96,11 @@ def test_amj_evidence_proves_only_the_bar_shaped_codes():
     assert ev is not None
     assert ev.proven == {("AdvOT463cc31e", "2"): MINUS, ("AdvOT463cc31e", "5"): EQUALS}
     # `<`, `3` and `;` are not bars; they must stay as declared, never guessed.
-    assert {c for (_f, c) in ev.unresolved} == {",", "3", ";"}
+    assert {c for (f, c) in ev.unresolved if f == "AdvOT463cc31e"} == {",", "3", ";"}
+    # Since 2.4.163 a font of code-less `(cid:N)` glyphs is examined too: amj's
+    # one `(cid:1)` in AdvPS697C is not a bar, so it is refused, not rewritten.
+    assert set(ev.unresolved) - {("AdvOT463cc31e", c) for c in ",3;"} == {("AdvPS697C", "(cid:1)")}
+    assert ev.unresolved[("AdvPS697C", "(cid:1)")].startswith("raster_not_a_bar")
 
 
 def test_no_neighbour_match_falls_back_to_the_whole_document_and_refuses_mixed():

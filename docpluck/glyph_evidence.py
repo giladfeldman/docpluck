@@ -38,6 +38,7 @@ are local to the glyph.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -51,6 +52,27 @@ from .extract_layout import strip_font_subset_prefix
 MAX_OPERATOR_FONT_REPERTOIRE = 6
 #: The codes an operator font can hide behind: digits and ASCII punctuation.
 _DECLARABLE = set("0123456789,.;:<>=+-/()")
+#: A layout code that DECLARES NOTHING: pdfminer's ``(cid:N)`` for a glyph with no
+#: character map. A font drawing only a handful of these (and of number labels)
+#: beside a text font is as anomalous as one drawing a handful of digits
+#: (10.1177/1948550619900570: ``AdvP4C4E74`` draws ``(cid:2)`` x263, ``¼`` x151,
+#: ``(cid:3)`` x2 -- the paper's minus and equals signs).
+_CID_RE = re.compile(r"\(cid:(\d+)\)")
+
+
+def _undecoded(code: str) -> bool:
+    return bool(_CID_RE.fullmatch(code))
+
+
+def _numeric_label(code: str) -> bool:
+    """A digit or another number form (``¼`` is Unicode category No). The same
+    paper's ``=`` is labelled ``¼`` by its font -- in BOTH channels -- exactly as
+    10.5465/amj.2016.1196 labels it ``5``."""
+    import unicodedata
+
+    return len(code) == 1 and unicodedata.category(code) in ("Nd", "No")
+
+
 #: The document must draw at least this many digits in OTHER fonts, so that a
 #: digit from the suspect font is anomalous rather than the only digits there are.
 MIN_BODY_DIGITS = 50
@@ -74,6 +96,11 @@ class GlyphEvidence:
     proven: dict[tuple[str, str], str] = field(default_factory=dict)
     #: (font name, declared code) -> why it stays as declared.
     unresolved: dict[tuple[str, str], str] = field(default_factory=dict)
+    #: (font name, declared code) -> the character the TEXT channel (pdftotext)
+    #: emits for that glyph, for a proven pair whose layout code declares nothing
+    #: (``(cid:N)``). Read from the text channel at the glyph's own
+    #: position; a pair whose text code could not be read is UNRESOLVED.
+    text_code: dict[tuple[str, str], str] = field(default_factory=dict)
     #: Token index, built on first use by `_prepared`; never part of the record.
     _index: Any = field(default=None, repr=False, compare=False)
 
@@ -97,7 +124,12 @@ def operator_font_candidates(layout: Any) -> dict[str, Counter]:
     for font, rep in per_font.items():
         if not font or len(rep) > MAX_OPERATOR_FONT_REPERTOIRE:
             continue
-        if not set(rep) <= _DECLARABLE or not any(ch.isdigit() for ch in rep):
+        # Every code is a digit/punctuation label or declares nothing at all, and
+        # at least one is a digit label or an undecoded code (a font of pure
+        # punctuation is ordinary typesetting, not a hidden operator font).
+        if not all(ch in _DECLARABLE or _numeric_label(ch) or _undecoded(ch) for ch in rep):
+            continue
+        if not any(_numeric_label(ch) or _undecoded(ch) for ch in rep):
             continue
         other_digits = sum(
             n for f, r in per_font.items() if f != font
@@ -219,6 +251,43 @@ def _raster_shape(pdf_path: str, page: int, c: dict, workdir: str) -> str | None
     return classify_bar_shape(w, h, px)
 
 
+#: Resolution for the text-channel crop: pdftotext's crop box is in pixels at this
+#: resolution, so 10x the point grid keeps a neighbouring glyph out of the box.
+_TEXT_CROP_DPI = 720
+
+
+def _text_channel_code(pdf_path: str, page: int, c: dict, layout_code: str) -> str | None:
+    """What pdftotext emits for this one glyph, read inside the glyph's own box.
+
+    ``(cid:N)`` is expected to arrive as the raw code ``chr(N)`` (poppler's
+    fallback for a glyph with no character map); the crop must hold exactly that
+    one character. Anything else is ``None``: the pair is not applied.
+    """
+    scale = _TEXT_CROP_DPI / 72.0
+    x0, x1 = float(c["x0"]), float(c["x1"])
+    top, bottom = float(c["top"]), float(c["bottom"])
+    # Inset the box so a neighbour touching the glyph's edge stays out.
+    inset = 0.15 * (x1 - x0)
+    x = int((x0 + inset) * scale)
+    w = max(1, int((x1 - x0 - 2 * inset) * scale))
+    y = int(top * scale)
+    h = max(1, int((bottom - top) * scale))
+    from .version import resolve_pdftotext_executable  # the SAME binary as the text channel
+
+    out = subprocess.run(
+        [resolve_pdftotext_executable(), "-f", str(page), "-l", str(page), "-r", str(_TEXT_CROP_DPI),
+         "-x", str(x), "-y", str(y), "-W", str(w), "-H", str(h),
+         "-enc", "UTF-8", pdf_path, "-"],
+        check=True, capture_output=True, timeout=60,
+    ).stdout.decode("utf-8", errors="replace")
+    got = "".join(ch for ch in out if not ch.isspace() and ch != "\f")
+    m = _CID_RE.fullmatch(layout_code)
+    if not m:
+        return None
+    code = chr(int(m.group(1)))
+    return code if got == code else None
+
+
 def collect_glyph_evidence(pdf_bytes: bytes, layout: Any) -> GlyphEvidence:
     """Run both signals over one document. Never raises; failures are UNRESOLVED."""
     ev = GlyphEvidence()
@@ -258,6 +327,22 @@ def collect_glyph_evidence(pdf_bytes: bytes, layout: Any) -> GlyphEvidence:
             if shapes and shapes[0] is not None and all(s == shapes[0] for s in shapes):
                 if _EMIT.get(shapes[0]) == code or shapes[0] == code:
                     continue  # the file already declares what it draws: nothing to do
+                if _undecoded(code):
+                    # The text channel does not carry the layout's `(cid:N)`;
+                    # read what it DOES carry at the same sampled glyphs.
+                    tcodes = []
+                    for k in picks:
+                        page, c = sites[k]
+                        try:
+                            tcodes.append(_text_channel_code(pdf_path, page, c, code))
+                        except Exception as exc:  # noqa: BLE001 - evidence missing
+                            tcodes.append(None)
+                            _record_raster_failure(key, exc)
+                    if not tcodes or tcodes[0] is None or any(t != tcodes[0] for t in tcodes):
+                        ev.unresolved[key] = "text_code_unknown:" + ",".join(
+                            repr(t) for t in tcodes)
+                        continue
+                    ev.text_code[key] = tcodes[0]
                 ev.proven[key] = shapes[0]
             else:
                 ev.unresolved[key] = "raster_not_a_bar:" + ",".join(str(s) for s in shapes)
@@ -354,6 +439,13 @@ def layout_token_index(layout: Any, evidence: GlyphEvidence) -> dict[str, list[T
     index: dict[str, list[TokenRecord]] = {}
     if not proven:
         return index
+    tcode = evidence.text_code
+
+    def _spell(ch: dict) -> str:
+        # A layout token is spelled as the TEXT channel spells it, so a proven
+        # `(cid:2)` sits in the index as U+0002 -- the code the text carries.
+        return tcode.get((strip_font_subset_prefix(ch.get("fontname") or ""), ch["text"]),
+                         ch["text"])
     for page in getattr(layout, "pages", ()) or ():
         streams = [_layout_lines(page, True)]
         if any(not c.get("upright", True) for c in (getattr(page, "chars", ()) or ())):
@@ -365,13 +457,18 @@ def layout_token_index(layout: Any, evidence: GlyphEvidence) -> dict[str, list[T
             upright = si == 0
             for line in lines:
                 toks = _tokens_of_line(line, upright)
-                strs = ["".join(ch["text"] for ch in t) for t in toks]
+                strs = ["".join(_spell(ch) for ch in t) for t in toks]
                 for k, t in enumerate(toks):
-                    fixes = tuple(
-                        (pos, proven[(strip_font_subset_prefix(ch.get("fontname") or ""), ch["text"])])
-                        for pos, ch in enumerate(t)
-                        if (strip_font_subset_prefix(ch.get("fontname") or ""), ch["text"]) in proven
-                    )
+                    # Positions are offsets in the SPELLED string: an unproven
+                    # `(cid:N)` elsewhere in the token is several characters long.
+                    fixes = []
+                    pos = 0
+                    for ch in t:
+                        fk = (strip_font_subset_prefix(ch.get("fontname") or ""), ch["text"])
+                        if fk in proven:
+                            fixes.append((pos, proven[fk]))
+                        pos += len(_spell(ch))
+                    fixes = tuple(fixes)
                     index.setdefault(strs[k], []).append((
                         strs[k - 1] if k > 0 else None,
                         strs[k + 1] if k + 1 < len(toks) else None,
@@ -451,7 +548,7 @@ def _prepared(layout: Any) -> tuple[dict[str, list[TokenRecord]], set[str]] | No
         return None
     if ev._index is None:
         ev._index = layout_token_index(layout, ev)
-    return ev._index, {c for (_f, c) in ev.proven}
+    return ev._index, {ev.text_code.get((f, c), c) for (f, c) in ev.proven}
 
 
 def apply_to_document_text(text: str, layout: Any) -> tuple[str, int, int]:
