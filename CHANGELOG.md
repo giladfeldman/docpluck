@@ -46,14 +46,14 @@ examined.
   paper pays nothing. The app's `/extract` route builds its sections from text and is unchanged.
   Sectioning 1.2.11. Found by the release code review; test watched failing, plus a cost-guard test
   (watched failing with the guard removed). Not covered, logged: a DIGIT-labelled operator font
-  (the `10.5465/amj.2016.1196` class) leaves no trace, so it stays unrepaired on this path (d-1c2eb0).
+  (the `10.5465/amj.2016.1196` class) leaves no trace, so it stays unrepaired on this path (logged 2026-12-01).
 - Repairs and refusals in captions and notes are now recorded in `fallbacks`
   (`operator_glyphs_recovered_in_table_fields`, `operator_glyph_refused_in_table_fields`), like
   the body's. A failure to read the text channel's code at a code-less glyph is recorded as
   `glyph_text_code_exception` (it was reported as a raster failure).
 - Not covered, logged: `×` and other non-bar operators in such fonts (chen still carries 2 U+0003 for
-  `×`, d-90aa46); code-less fonts with more than six codes and letter-labelled operator fonts
-  (d-0b6298).
+  `×`, logged 2026-11-30); code-less fonts with more than six codes and letter-labelled operator fonts
+  (logged 2026-11-30).
 
 ### Corpus impact (measured)
 

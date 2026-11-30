@@ -240,7 +240,7 @@ def extract_sections(
         # of a code-less or number-labelled operator glyph: a C0 control code or
         # `¼`. A clean paper pays nothing. (A DIGIT-labelled operator font, the
         # 10.5465/amj.2016.1196 class, leaves no such trace and stays unrepaired
-        # on this path: d-1c2eb0.)
+        # on this path; logged 2026-12-01.)
         glyph_layout = None
         if _dropped_minus_layout is None and _OPERATOR_GLYPH_TRACE.search(raw_text):
             try:
