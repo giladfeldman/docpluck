@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.4.163] - 2026-11-30 - normalization 1.9.84 - table extraction 2.4.34 - render 1.0.6 - sectioning 1.2.11
+## [2.4.163] - 2026-11-30 - normalization 1.9.84 - table extraction 2.4.34 - render 1.0.6 - sectioning 1.2.10
 
 Minus and equals signs that some SAGE PDFs draw in a code-less operator font are recovered on the
 text path (`extract_pdf` + `normalize_text`, `extract_to_dir`) and in table cells.
@@ -44,7 +44,8 @@ examined.
   alone (no F0, no W0h), but only when the raw text carries the trace of such a glyph (a control code
   U+0001-U+0008 or `¼`). Cost: about 6 s per affected paper (measured: chen 5.6 s, ziano 7.5 s); a clean
   paper pays nothing. The app's `/extract` route builds its sections from text and is unchanged.
-  Sectioning 1.2.11. Found by the release code review; test watched failing, plus a cost-guard test
+  The change is in which normalization step runs (normalization 1.9.84); section boundaries are
+  untouched, so sectioning stays 1.2.10 (its golden fixtures are byte-identical). Found by the release code review; test watched failing, plus a cost-guard test
   (watched failing with the guard removed). Not covered, logged: a DIGIT-labelled operator font
   (the `10.5465/amj.2016.1196` class) leaves no trace, so it stays unrepaired on this path (logged 2026-12-01).
 - Repairs and refusals in captions and notes are now recorded in `fallbacks`

@@ -165,10 +165,12 @@ def test_cogemo_two_line_note_with_its_legend(cogemo):
 def test_amj_table4_note_is_read_with_its_spaces(amj):
     # 10.5465/amj.2016.1196 p19. The layout channel reads this note as
     # "Notes:n5356.NegativeFeedback(..." -- no spaces. The text channel's '5'
-    # and ',' are the file's own decoding of '=' and '<' (a file lie, passed
-    # through as for every caption on this paper).
+    # and ',' are the file's own decoding of '=' and '<'. Since 2.4.163 the
+    # proven '=' is repaired in captions and notes too (W0s, two-origin
+    # evidence), as the page prints; the ',' for '<' is not yet proven and
+    # passes through.
     assert amj["Table 4"]["footnote"] == (
-        "Notes: n 5 356. Negative Feedback (neutral feedback 5 0, negative feedback 5 1). "
+        "Notes: n = 356. Negative Feedback (neutral feedback = 0, negative feedback = 1). "
         "*p , .05 **p , .01 (all tests two-tailed)"
     )
 
