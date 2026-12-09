@@ -99,6 +99,7 @@ from .extract_structured import TABLE_EXTRACTION_VERSION, StructuredResult, extr
 # docs/BENCHMARKS_docx_engines_2026-09.md.
 from .extract_docx_structured import extract_docx_structured
 from .render import RenderReport, render_pdf_to_markdown
+from .analyze import ANALYZE_EVENTS_VERSION, AnalyzeStageError, analyze_stages, collect_analyze
 from .body import BODY_SCOPE_VERSION, BodyScopeReport, body_scope_text, extract_pdf_body
 # Reference entries and in-text citation linking (v2.4.155). Additive: nothing
 # else reads it, and it reads only extract_sections' output.
@@ -191,4 +192,9 @@ __all__ = [
     # docs/SCOPE.md tells consumers to check `report.statistics_removed`,
     # so it has to be importable from the package root.
     "RenderReport",
+    # The staged analysis pipeline, shared by HTTP hosts and in-browser runs.
+    "analyze_stages",
+    "collect_analyze",
+    "AnalyzeStageError",
+    "ANALYZE_EVENTS_VERSION",
 ]
