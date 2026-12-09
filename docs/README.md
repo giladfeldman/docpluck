@@ -1030,7 +1030,7 @@ all of them:
 from docpluck import get_version_info
 
 get_version_info()
-# {'version': '2.4.163',            # docpluck itself
+# {'version': '2.4.164',            # docpluck itself
 #  'git_sha': '…',
 #  'normalize_version': '1.9.84',   # in-repo pipeline versions, bumped
 #  'sectioning_version': '1.2.10',   #   independently of the package version

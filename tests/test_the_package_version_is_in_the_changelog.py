@@ -1,4 +1,4 @@
-"""The version the package reports must be findable in the changelog.
+r"""The version the package reports must be findable in the changelog.
 
 Written 2026-09-05. Watched fail against a real historical tree -- see below.
 

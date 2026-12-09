@@ -1,5 +1,26 @@
 # Changelog
 
+## [2.4.164] - 2026-12-09 - normalization 1.9.84 - table extraction 2.4.34 - render 1.0.6 - sectioning 1.2.10
+
+Adds `analyze_stages`, the staged analysis pipeline as a library function, so an HTTP host and an
+in-browser (Pyodide) run execute the same code.
+
+### Added
+
+- `docpluck.analyze_stages(data, filename, ...)`: a generator that yields one event per stage
+  (`start`, `begin`, `stage`, `stage_failed`, `done`) for raw text, normalized text, quality,
+  sections, tables and the rendered view. A stage that fails is reported and the stages already
+  produced are kept.
+- `docpluck.collect_analyze(...)`: the same pipeline gathered into one dictionary for callers
+  that do not stream.
+- `AnalyzeStageError` and `ANALYZE_EVENTS_VERSION`.
+
+### Unchanged
+
+Extraction, normalization, sections, tables and rendering produce the same output as 2.4.163: the
+new module only calls the existing functions. Checked on 27 PDFs and 10 DOCX files: the previous
+host-side pipeline and `collect_analyze` gave identical results on all 37.
+
 ## [2.4.163] - 2026-11-30 - normalization 1.9.84 - table extraction 2.4.34 - render 1.0.6 - sectioning 1.2.10
 
 Minus and equals signs that some SAGE PDFs draw in a code-less operator font are recovered on the
