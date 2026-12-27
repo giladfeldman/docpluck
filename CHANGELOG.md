@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `extract_html` honours a BOM or a `<meta charset>` / `http-equiv` declaration in the
+  first 1024 bytes instead of always decoding as UTF-8 with replacement, so a declared
+  windows-1252 page no longer extracts as U+FFFD. An unknown/undecodable declared
+  charset, or undeclared non-UTF-8 bytes, fall back to UTF-8 with replacement and are
+  recorded as an `html_charset_fallback` fallback (#9).
+
 ## [2.4.164] - 2026-12-09 - normalization 1.9.84 - table extraction 2.4.34 - render 1.0.6 - sectioning 1.2.10
 
 Adds `analyze_stages`, the staged analysis pipeline as a library function, so an HTTP host and an
