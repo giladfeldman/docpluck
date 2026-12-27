@@ -313,6 +313,7 @@ class TestExtractHtml:
         assert "café – naïve" in text
         assert "\ufffd" not in text
 
+
     def test_http_equiv_charset_is_honoured(self):
         html = (
             '<html><head><meta http-equiv="Content-Type" '
@@ -323,6 +324,7 @@ class TestExtractHtml:
         assert "café" in text
         assert "\ufffd" not in text
 
+
     def test_declared_shift_jis_charset_is_honoured(self):
         html = (
             '<html><head><meta charset="shift_jis"></head>'
@@ -331,10 +333,12 @@ class TestExtractHtml:
         text, _ = extract_html(html)
         assert "日本語" in text
 
+
     def test_utf8_bom_does_not_leak_into_text(self):
         text, _ = extract_html(b"\xef\xbb\xbf<p>caf\xc3\xa9</p>")
         assert "café" in text
         assert "\ufeff" not in text
+
 
     def test_unknown_declared_charset_falls_back_without_crashing(self):
         from docpluck.telemetry import get_fallback_details, reset_fallback_counters
@@ -344,6 +348,7 @@ class TestExtractHtml:
         text, _ = extract_html(html)
         assert "café" in text
         assert get_fallback_details()["html_charset_fallback"]["x-bogus"] == 1
+
 
     def test_charset_declared_after_prescan_window_is_ignored(self):
         # The HTML prescan only honours declarations in the first 1024
