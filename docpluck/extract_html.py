@@ -23,6 +23,7 @@ undetected for weeks before being fixed.
 Requires the `html` optional dependency:
   pip install docpluck[html]
 """
+import codecs
 import re
 from typing import Any
 
@@ -69,6 +70,67 @@ GLUED_INLINE_ELEMENTS = frozenset({
     'i', 'b', 'em', 'strong',         # emphasis: no visual gap to neighbours
     'u', 's', 'small', 'mark', 'var', 'abbr',
 })
+
+
+# A charset declaration only counts in the first 1024 bytes, matching the
+# HTML encoding-sniffing prescan; a <meta> buried later is not a declaration
+# a browser would honour either.
+_CHARSET_PRESCAN_BYTES = 1024
+_META_CHARSET_RE = re.compile(
+    rb"""<meta\b[^>]*?\bcharset\s*=\s*["']?\s*([A-Za-z0-9._:+-]+)""",
+    re.IGNORECASE,
+)
+_BOMS = (
+    (codecs.BOM_UTF32_LE, "utf-32"),
+    (codecs.BOM_UTF32_BE, "utf-32"),
+    (codecs.BOM_UTF8, "utf-8-sig"),
+    (codecs.BOM_UTF16_LE, "utf-16"),
+    (codecs.BOM_UTF16_BE, "utf-16"),
+)
+
+
+def _decode_html_bytes(html_bytes: bytes) -> str:
+    """Decode HTML bytes honouring the document's own charset declaration.
+
+    Order: BOM, then a ``<meta charset>`` / ``http-equiv`` declaration in the
+    first 1024 bytes, then UTF-8. Decoding used to force UTF-8 with
+    replacement, so a windows-1252 page declaring its charset still came
+    out as U+FFFD (#9). A declared charset that is unknown or does not
+    decode strictly, and undeclared bytes that are not valid UTF-8, fall
+    back to UTF-8 with replacement — recorded via ``record_fallback`` so
+    the degradation reaches consumers instead of passing silently.
+    """
+    for bom, encoding in _BOMS:
+        if html_bytes.startswith(bom):
+            try:
+                return html_bytes.decode(encoding)
+            except UnicodeDecodeError:
+                break
+    else:
+        match = _META_CHARSET_RE.search(html_bytes[:_CHARSET_PRESCAN_BYTES])
+        if match:
+            declared = match.group(1).decode("ascii", errors="replace")
+            try:
+                codecs.lookup(declared)
+            except LookupError:
+                pass
+            else:
+                try:
+                    return html_bytes.decode(declared)
+                except (UnicodeDecodeError, ValueError):
+                    pass
+            from .telemetry import record_fallback
+            record_fallback("html_charset_fallback", detail=declared)
+            return html_bytes.decode("utf-8", errors="replace")
+        try:
+            return html_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            from .telemetry import record_fallback
+            record_fallback("html_charset_fallback", detail="undeclared")
+            return html_bytes.decode("utf-8", errors="replace")
+    from .telemetry import record_fallback
+    record_fallback("html_charset_fallback", detail="bom")
+    return html_bytes.decode("utf-8", errors="replace")
 
 
 def html_to_text(html: str) -> str:
@@ -169,8 +231,9 @@ def extract_html(
 ) -> tuple[str, str]:
     """Extract text from HTML file bytes.
 
-    Decodes as UTF-8 with error replacement (handles malformed encoding
-    gracefully), then runs the block/inline-aware tree-walk.
+    Decodes honouring a BOM or a ``<meta charset>`` declaration in the
+    first 1024 bytes, falling back to UTF-8 with error replacement
+    (recorded as a fallback), then runs the block/inline-aware tree-walk.
 
     Args:
         html_bytes: Raw HTML file content as bytes.
@@ -204,7 +267,7 @@ def extract_html(
             f"HTML input exceeds max_input_bytes: {len(html_bytes)} > {max_input_bytes}"
         )
 
-    html = html_bytes.decode('utf-8', errors='replace')
+    html = _decode_html_bytes(html_bytes)
     text = html_to_text(html)
     method = "beautifulsoup"
     # NO TEXT IS A FAILURE, NOT AN EMPTY DOCUMENT (ESCImate 2026-11-16): the same
