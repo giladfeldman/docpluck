@@ -181,6 +181,10 @@ def main(argv: list[str] | None = None) -> int:
 
     args_in = list(sys.argv[1:] if argv is None else argv)
 
+    if len(args_in) > 1 and args_in[0] in ("-V", "--version", "version", "-h", "--help", "help"):
+        sys.stderr.write(f"docpluck: error: {args_in[0]} takes no arguments\n")
+        return 2
+
     if not args_in or args_in[0] in ("-V", "--version", "version"):
         print(json.dumps(get_version_info()))
         return 0
@@ -200,15 +204,14 @@ def main(argv: list[str] | None = None) -> int:
                          help="Emit JSON with tables and figures (PDF and DOCX; figures PDF only).")
     extract.add_argument("--thorough", action="store_true",
                          help="Accepted for compatibility; no effect on the tables returned (every page is already scanned).")
-    extract.add_argument("--text-mode", default="raw", choices=("raw", "placeholder"),
+    extract.add_argument("--text-mode", default=argparse.SUPPRESS, choices=("raw", "placeholder"),
                          dest="text_mode",
                          help="With --structured: how to render table/figure regions in 'text' (PDF only).")
-    extract.add_argument("--tables-only", action="store_true",
-                         dest="tables_only",
-                         help="With --structured: omit figures from output.")
-    extract.add_argument("--figures-only", action="store_true",
-                         dest="figures_only",
-                         help="With --structured: omit tables from output.")
+    output = extract.add_mutually_exclusive_group()
+    output.add_argument("--tables-only", action="store_true",
+                        help="With --structured: omit figures from output.")
+    output.add_argument("--figures-only", action="store_true",
+                        help="With --structured: omit tables from output.")
     extract.add_argument("--html-tables-to", metavar="DIR", default=None,
                          dest="html_tables_to",
                          help="With --structured: write each structured table's HTML to DIR/<id>.html.")
@@ -255,6 +258,16 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         parsed = parser.parse_args(args_in)
+        if parsed.cmd == "extract":
+            if parsed.sections is not None:
+                if parsed.structured:
+                    extract.error("--sections cannot be combined with --structured")
+                if not all(label.strip() for label in parsed.sections.split(",")):
+                    extract.error("--sections requires a comma-separated list of non-empty labels")
+            if not parsed.structured:
+                for flag in ("tables_only", "figures_only", "thorough", "text_mode", "html_tables_to"):
+                    if getattr(parsed, flag, None) not in (None, False):
+                        extract.error(f"--{flag.replace('_', '-')} requires --structured")
     except SystemExit as exc:
         return int(exc.code) if exc.code is not None else 2
     return parsed.func(parsed)

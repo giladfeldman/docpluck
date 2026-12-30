@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- The CLI rejects conflicting extraction options, empty section labels and
+  extra arguments after help or version with status 2 before reading input.
+
 ## [2.4.164] - 2026-12-09 - normalization 1.9.84 - table extraction 2.4.34 - render 1.0.6 - sectioning 1.2.10
 
 Adds `analyze_stages`, the staged analysis pipeline as a library function, so an HTTP host and an

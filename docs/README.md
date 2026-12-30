@@ -922,11 +922,11 @@ docpluck render FILE [--level none|standard|academic]
 
 | option | applies to | effect |
 |---|---|---|
-| `--sections L1,L2` | `extract` | only those sections' text |
+| `--sections L1,L2` | plain `extract` | only those sections' text. Each label must be non-empty |
 | `--structured` | `extract` | `StructuredResult` as JSON (PDF, DOCX) |
 | `--thorough` | `extract --structured` | scan pages with no table caption too (PDF) |
 | `--text-mode raw\|placeholder` | `extract --structured` | table regions in `text` (PDF) |
-| `--tables-only`, `--figures-only` | `extract --structured` | omit the other list |
+| `--tables-only`, `--figures-only` | `extract --structured` | choose at most one to omit the other list |
 | `--html-tables-to DIR` | `extract --structured` | write each table's HTML to `DIR/<id>.html` |
 | `--format json\|summary` | `sections` | full JSON, or one line per section |
 | `--level` | `render` | normalization level (default `academic`) |

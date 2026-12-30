@@ -176,3 +176,23 @@ class TestVersionInfo:
     def test_cli_unknown_arg_returns_nonzero(self, capsys):
         rc = cli_main(["--wat"])
         assert rc == 2
+
+    @pytest.mark.parametrize("args", [
+        ["--help", "junk"],
+        ["--version", "junk"],
+        ["extract", "missing.pdf", "--structured", "--tables-only", "--figures-only"],
+        ["extract", "missing.pdf", "--tables-only"],
+        ["extract", "missing.pdf", "--figures-only"],
+        ["extract", "missing.pdf", "--thorough"],
+        ["extract", "missing.pdf", "--text-mode", "placeholder"],
+        ["extract", "missing.pdf", "--html-tables-to", "out"],
+        ["extract", "missing.pdf", "--structured", "--sections", "abstract"],
+        ["extract", "missing.pdf", "--sections", ""],
+        ["extract", "missing.pdf", "--sections", " , "],
+        ["extract", "missing.pdf", "--sections", "abstract, "],
+    ])
+    def test_cli_rejects_invalid_options_before_reading_input(self, args, capsys):
+        assert cli_main(args) == 2
+        captured = capsys.readouterr()
+        assert not captured.out
+        assert "error:" in captured.err
